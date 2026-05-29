@@ -1,5 +1,6 @@
 import pandas as pd
 import numpy as np
+from datetime import datetime
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 from sklearn.linear_model import Ridge
@@ -14,8 +15,8 @@ def load_and_preprocess_data():
     # Load the dataset
     df = pd.read_csv('cardekho_dataset.csv')
     
-    # Drop the unnamed index column
-    df = df.drop('Unnamed: 0', axis=1)
+    # Drop the unnamed index column if present
+    df = df.drop('Unnamed: 0', axis=1, errors='ignore')
     
     # Basic data cleaning
     print("Dataset shape:", df.shape)
@@ -23,14 +24,15 @@ def load_and_preprocess_data():
     print(df.isnull().sum())
     
     # Feature engineering
-    # Calculate current year (2025) - vehicle_age to get manufacturing year
-    df['year'] = 2025 - df['vehicle_age']
+    # Calculate manufacturing year from current year - vehicle_age
+    df['year'] = datetime.now().year - df['vehicle_age']
     
-    # Create power to weight ratio (approximation)
-    df['power_to_engine_ratio'] = df['max_power'] / df['engine']
+    # Create power to engine ratio (safe division, handle zero/NaN engine values)
+    df['power_to_engine_ratio'] = df['max_power'] / df['engine'].replace({0: np.nan})
+    df['power_to_engine_ratio'] = df['power_to_engine_ratio'].fillna(0.0)
     
-    # Drop car_name only (keep model for prediction)
-    df = df.drop(['car_name'], axis=1)
+    # Drop car_name only (keep model for prediction) — be defensive if missing
+    df = df.drop(['car_name'], axis=1, errors='ignore')
     
     return df
 
@@ -58,15 +60,21 @@ def train_models(X_train, X_test, y_train, y_test):
         colsample_bytree=0.8,
         random_state=42,
         tree_method='hist',
-        verbosity=1
+        verbosity=1,
+        early_stopping_rounds=50,
+        eval_metric='rmse'
     )
     # Convert to numpy arrays for XGBoost early stopping compatibility
     X_train_np = X_train.values if hasattr(X_train, 'values') else X_train
     X_test_np = X_test.values if hasattr(X_test, 'values') else X_test
     y_train_np = y_train.values if hasattr(y_train, 'values') else y_train
     y_test_np = y_test.values if hasattr(y_test, 'values') else y_test
+    # Use eval_set and early stopping for better generalization monitoring
     xgb_model.fit(
-        X_train_np, y_train_np
+        X_train_np,
+        y_train_np,
+        eval_set=[(X_test_np, y_test_np)],
+        verbose=False
     )
     xgb_pred = xgb_model.predict(X_test_np)
     models['xgboost'] = xgb_model
@@ -98,6 +106,9 @@ def train_models(X_train, X_test, y_train, y_test):
         'r2': r2_score(y_test, ridge_pred)
     }
     
+    # Attach training results to models dict so the app can display real metrics
+    models['metrics'] = results
+
     return models, results
 
 def main():

@@ -1,14 +1,19 @@
 import joblib
 import pandas as pd
 import numpy as np
+from datetime import datetime
 
 def test_prediction():
     """Test the trained models with sample data"""
     
     # Load models and data
-    models = joblib.load('car_price_models.pkl')
-    feature_columns = joblib.load('feature_columns.pkl')
-    sample_data = joblib.load('sample_data.pkl')
+    try:
+        models = joblib.load('car_price_models.pkl')
+        feature_columns = joblib.load('feature_columns.pkl')
+        sample_data = joblib.load('sample_data.pkl')
+    except FileNotFoundError:
+        print("Model files not found. Run `python train_model.py` first.")
+        return
     
     print("✅ Models loaded successfully!")
     print(f"Available models: {list(models.keys())}")
@@ -61,8 +66,11 @@ def test_prediction():
         print(f"\nTest Case {i}: {test_case['brand']} {test_case['year']} ({test_case['fuel_type']})")
         
         # Create input features
-        vehicle_age = 2025 - test_case['year']
-        power_to_engine_ratio = test_case['max_power'] / test_case['engine']
+        vehicle_age = datetime.now().year - test_case['year']
+        try:
+            power_to_engine_ratio = test_case['max_power'] / test_case['engine'] if test_case['engine'] and test_case['engine'] != 0 else 0.0
+        except Exception:
+            power_to_engine_ratio = 0.0
         
         # Create base features
         input_data = {

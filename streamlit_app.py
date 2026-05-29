@@ -5,6 +5,7 @@ import joblib
 import matplotlib.pyplot as plt
 import seaborn as sns
 import warnings
+from datetime import datetime
 warnings.filterwarnings('ignore')
 
 # Set page config with a premium title and layout
@@ -330,7 +331,8 @@ def load_raw_dataset():
     """Load raw dataset for dynamic calculations and real visualizations"""
     try:
         df = pd.read_csv('cardekho_dataset.csv')
-        df['year'] = 2025 - df['vehicle_age']
+        # derive manufacturing year from current year and vehicle_age
+        df['year'] = datetime.now().year - df['vehicle_age']
         return df
     except Exception:
         return None
@@ -339,9 +341,13 @@ def create_input_features(brand, year, fuel_type, transmission_type, seller_type
                          km_driven, engine, max_power, mileage, seats, feature_columns, model=None, future_offset=0):
     """Create input feature DataFrame matching preprocessed columns with optional future offset"""
     # Dynamic future offset for forecasting projections
-    vehicle_age = (2025 + future_offset) - year
+    vehicle_age = (datetime.now().year + future_offset) - year
     proj_km = km_driven + (future_offset * 10000) # Assume 10k km per year
-    power_to_engine_ratio = max_power / engine
+    # safe division for power to engine ratio
+    try:
+        power_to_engine_ratio = max_power / engine if engine and engine != 0 else 0.0
+    except Exception:
+        power_to_engine_ratio = 0.0
     
     # Base numeric features
     input_data = {
@@ -564,6 +570,16 @@ def main():
             badges.append('<span class="badge" style="background: rgba(239, 68, 68, 0.15); color: #FCA5A5; border: 1px solid rgba(239, 68, 68, 0.3);">⚠️ Legacy Vehicle</span>')
         
         badges_str = " ".join(badges)
+
+        # Prepare model metrics for display (use R² if available)
+        metrics = models.get('metrics', {}) if isinstance(models, dict) else {}
+        xgb_r2 = metrics.get('xgboost', {}).get('r2') if metrics else None
+        ridge_r2 = metrics.get('ridge', {}).get('r2') if metrics else None
+        conf = None
+        if model_choice == 'XGBoost' and xgb_r2 is not None:
+            conf = xgb_r2 * 100
+        elif model_choice == 'Ridge Regression' and ridge_r2 is not None:
+            conf = ridge_r2 * 100
         
         with col1:
             # High premium glowing prediction card with badges
@@ -574,7 +590,7 @@ def main():
                 <div style="margin: 0.8rem 0;">
                     {badges_str}
                 </div>
-                <p style="font-size:0.95rem; opacity:0.9; font-family: Outfit, sans-serif;">Calculated via <strong>{model_choice} Engine</strong> • Accuracy Confidence: {models['xgboost'].get_params().get('learning_rate', 0.95)*100 if model_choice=='XGBoost' else 79.37:.2f}%</p>
+                <p style="font-size:0.95rem; opacity:0.9; font-family: Outfit, sans-serif;">Calculated via <strong>{model_choice} Engine</strong> • Confidence (R²): {f"{conf:.2f}%" if conf is not None else "N/A"}</p>
             </div>
             """, unsafe_allow_html=True)
             
@@ -683,7 +699,7 @@ def main():
                     proj_val = predict_price(proj_df, models, model_choice)
                     # Apply condition multipliers to future values too for consistency
                     proj_val = proj_val * overall_modifier
-                    future_years.append(2025 + offset)
+                    future_years.append(datetime.now().year + offset)
                     future_prices.append(proj_val)
                 
                 # Draw projection line chart
@@ -886,7 +902,7 @@ Generated via AutoValuate Pro AI Engine.
                     </div>
                     <div style='display:flex; justify-content:space-between; font-size: 0.9rem;'>
                         <span style='color: #9CA3AF;'>Valuation Variance:</span>
-                        <strong style='color: #EC4899; font-family: Outfit, sans-serif;'>±{models['xgboost'].get_params().get('learning_rate', 0.05)*100 if model_choice=='XGBoost' else 12.4:.1f}%</strong>
+                        <strong style='color: #EC4899; font-family: Outfit, sans-serif;'>{f"±{conf:.1f}%" if conf is not None else "N/A"}</strong>
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
