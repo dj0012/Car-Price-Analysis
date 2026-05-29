@@ -26,9 +26,6 @@ def load_and_preprocess_data():
     # Calculate current year (2025) - vehicle_age to get manufacturing year
     df['year'] = 2025 - df['vehicle_age']
     
-    # Create price per km feature
-    df['price_per_km'] = df['selling_price'] / (df['km_driven'] + 1)  # +1 to avoid division by zero
-    
     # Create power to weight ratio (approximation)
     df['power_to_engine_ratio'] = df['max_power'] / df['engine']
     

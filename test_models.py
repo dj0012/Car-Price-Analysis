@@ -62,7 +62,6 @@ def test_prediction():
         
         # Create input features
         vehicle_age = 2025 - test_case['year']
-        price_per_km = 1.0
         power_to_engine_ratio = test_case['max_power'] / test_case['engine']
         
         # Create base features
@@ -74,7 +73,6 @@ def test_prediction():
             'max_power': test_case['max_power'],
             'seats': test_case['seats'],
             'year': test_case['year'],
-            'price_per_km': price_per_km,
             'power_to_engine_ratio': power_to_engine_ratio
         }
         
